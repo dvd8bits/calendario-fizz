@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nuestro Calendario 💖</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=Quicksand:wght@300;500&display=swap" rel="stylesheet">
+
+<style>
+body{
+  margin:0;
+  font-family:'Quicksand', sans-serif;
+  background:linear-gradient(180deg,#1a1a2e,#16213e,#0f3460);
+  color:white;
+}
+
+/* FONDO SUAVE ANIMADO */
+body::before{
+  content:"";
+  position:fixed;
+  width:200%;
+  height:200%;
+  background:radial-gradient(circle,#ff9a9e33,transparent 40%),
+             radial-gradient(circle,#a18cd133,transparent 40%),
+             radial-gradient(circle,#fbc2eb33,transparent 40%);
+  animation:moveBg 20s linear infinite;
+  z-index:-1;
+}
+
+@keyframes moveBg{
+  0%{transform:translate(0,0)}
+  50%{transform:translate(-10%,-10%)}
+  100%{transform:translate(0,0)}
+}
+
+header{
+  text-align:center;
+  padding:20px;
+  font-size:2.2em;
+  font-family:'Playfair Display', serif;
+  color:#ffd6e0;
+}
+
+.controls{
+  display:flex;
+  justify-content:center;
+  gap:15px;
+}
+
+button{
+  padding:10px 18px;
+  background:rgba(255,255,255,0.1);
+  border:none;
+  color:white;
+  cursor:pointer;
+  border-radius:20px;
+  backdrop-filter:blur(6px);
+}
+
+button:hover{
+  background:rgba(255,255,255,0.2);
+}
+
+.calendar{
+  display:grid;
+  grid-template-columns:repeat(7,1fr);
+  gap:10px;
+  padding:15px;
+  max-width:900px;
+  margin:auto;
+}
+
+.day{
+  background:rgba(255,255,255,0.08);
+  backdrop-filter:blur(8px);
+  height:90px;
+  border-radius:14px;
+  padding:6px;
+  position:relative;
+  transition:0.25s;
+}
+
+.day:hover{
+  transform:translateY(-5px) scale(1.03);
+  box-shadow:0 10px 25px rgba(255,182,193,0.3);
+}
+
+.number{
+  position:absolute;
+  top:6px;
+  right:10px;
+  font-size:0.7em;
+  opacity:0.6;
+}
+
+.event{
+  font-size:0.65em;
+  margin-top:18px;
+  color:#ffd6e0;
+}
+
+.special{
+  border:1px solid #ff9a9e;
+}
+
+.today{
+  border:2px solid #a5f3fc;
+}
+
+.modal{
+  position:fixed;
+  top:0;
+  left:0;
+  width:100%;
+  height:100%;
+  background:rgba(0,0,0,0.8);
+  display:none;
+  justify-content:center;
+  align-items:center;
+}
+
+.modal-content{
+  background:rgba(30,41,59,0.9);
+  backdrop-filter:blur(10px);
+  padding:20px;
+  border-radius:16px;
+  max-width:400px;
+  text-align:center;
+}
+
+input{
+  width:100%;
+  padding:10px;
+  margin-top:10px;
+  border:none;
+  border-radius:8px;
+}
+
+#loveBtn{
+  position:fixed;
+  bottom:20px;
+  right:20px;
+  width:70px;
+  height:70px;
+  border-radius:50%;
+  background:linear-gradient(45deg,#ff9a9e,#fad0c4);
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  font-size:30px;
+  cursor:pointer;
+  box-shadow:0 0 25px rgba(255,182,193,0.6);
+}
+
+#contadorLove{
+  position:fixed;
+  bottom:100px;
+  right:25px;
+  font-size:1.2em;
+  color:#ffd6e0;
+}
+
+@media (max-width:600px){
+  .day{ height:70px }
+  header{ font-size:1.6em }
+}
+
+
+
+/* EFECTO COSAS CAYENDO */
+.falling{
+  position:fixed;
+  top:0;
+  left:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  overflow:hidden;
+}
+
+.fall{
+  position:absolute;
+  top:-20px;
+  font-size:14px;
+  opacity:0.7;
+  animation:fall linear infinite;
+}
+
+@keyframes fall{
+  0%{transform:translateY(0) translateX(0); opacity:0}
+  10%{opacity:1}
+  100%{transform:translateY(110vh) translateX(20px); opacity:0}
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="falling" id="falling"></div>
+
+<header id="monthTitle"></header>
+
+<div class="controls">
+<button onclick="prevMonth()">◀</button>
+<button onclick="nextMonth()">▶</button>
+</div>
+
+<div class="calendar" id="calendar"></div>
+
+<div class="modal" id="modal">
+  <div class="modal-content">
+    <div id="modalText"></div>
+    <input id="inputText" placeholder="Escribe un recuerdo bonito...">
+    <button onclick="guardarEvento()">Guardar 💾</button>
+    <button onclick="closeModal()">Cerrar</button>
+  </div>
+</div>
+
+<div id="contadorLove">💖 0</div>
+<div id="loveBtn" onclick="sumarLove()">💖</div>
+
+<script>
+let current=new Date(2026,2);
+let selectedKey=null;
+
+let eventos=JSON.parse(localStorage.getItem("eventos")) || {};
+let love=JSON.parse(localStorage.getItem("love")) || 0;
+
+function render(){
+  const cal=document.getElementById('calendar');
+  cal.innerHTML='';
+
+  let year=current.getFullYear();
+  let month=current.getMonth();
+
+  document.getElementById('monthTitle').innerText=
+    current.toLocaleString('es',{month:'long',year:'numeric'});
+
+  let first=new Date(year,month,1).getDay();
+  let days=new Date(year,month+1,0).getDate();
+
+  for(let i=0;i<first;i++){
+    cal.innerHTML+='<div></div>';
+  }
+
+  for(let i=1;i<=days;i++){
+    let div=document.createElement('div');
+    div.className='day';
+
+    let key=year+'-'+month+'-'+i;
+
+    div.innerHTML='<div class="number">'+i+'</div>';
+
+    if(eventos[key]){
+      div.classList.add('special');
+      div.innerHTML+=`<div class="event">${eventos[key]}</div>`;
+    }
+
+    div.onclick=()=>openModal(key);
+
+    let today=new Date();
+    if(i===today.getDate() && month===today.getMonth() && year===today.getFullYear()){
+      div.classList.add('today');
+    }
+
+    cal.appendChild(div);
+  }
+}
+
+function prevMonth(){
+  current.setMonth(current.getMonth()-1);
+  render();
+
+// GENERAR PARTÍCULAS
+const container=document.getElementById('falling');
+function crearParticula(){
+  const el=document.createElement('div');
+  el.className='fall';
+  el.innerText = Math.random()>0.5 ? '💖' : '✨';
+  el.style.left = Math.random()*100 + 'vw';
+  el.style.animationDuration = (5 + Math.random()*5) + 's';
+  el.style.fontSize = (10 + Math.random()*15) + 'px';
+  container.appendChild(el);
+
+  setTimeout(()=>{ el.remove(); },10000);
+}
+
+setInterval(crearParticula,300);
+}
+
+function nextMonth(){
+  current.setMonth(current.getMonth()+1);
+  render();
+}
+
+function openModal(key){
+  selectedKey=key;
+  document.getElementById('modal').style.display='flex';
+  document.getElementById('modalText').innerText=eventos[key] || "Aún no hay recuerdo aquí 💭";
+}
+
+function closeModal(){
+  document.getElementById('modal').style.display='none';
+}
+
+function guardarEvento(){
+  const texto=document.getElementById('inputText').value;
+  if(texto.trim()!==""){
+    eventos[selectedKey]=texto;
+    localStorage.setItem("eventos", JSON.stringify(eventos));
+    render();
+    closeModal();
+  }
+}
+
+function sumarLove(){
+  love++;
+  localStorage.setItem("love", JSON.stringify(love));
+  document.getElementById('contadorLove').innerText='💖 '+love;
+}
+
+document.getElementById('contadorLove').innerText='💖 '+love;
+render();
+</script>
+
+</body>
+</html>
